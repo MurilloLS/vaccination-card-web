@@ -1,45 +1,31 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext'; 
+
+import DefaultLayout from '../components/common/DefaultLayout'; 
 
 import DashboardPage from '../pages/DashboardPage';
 import VaccineCatalogPage from '../pages/VaccineCatalogPage';
 import PersonCardPage from '../pages/PersonCardPage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
-import NotFoundPage from '../pages/NotFoundPage'; // Página 404/Fallback
+import NotFoundPage from '../pages/NotFoundPage';
 
 
-
-
-// --- Componentes de Proteção de Rotas (SRP) ---
-
-interface ProtectedRouteProps {
-    children?: React.ReactNode;
-}
-
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
+// Componente para rotas que exigem autenticação
+const ProtectedRoute: React.FC<{ element: React.ReactNode }> = ({ element }) => {
     const { isAuthenticated } = useAuth();
-    
-    if (!isAuthenticated) {
-        return <Navigate to="/login" replace />;
-    }
-    
-    return children ? <>{children}</> : <Outlet />;
+    return isAuthenticated ? <DefaultLayout>{element}</DefaultLayout> : <Navigate to="/login" replace />;
 };
 
-const AdminRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-    const { isAdmin } = useAuth();
+// Componente para rotas que exigem Admin
+const AdminRoute: React.FC<{ element: React.ReactNode }> = ({ element }) => {
+    const { isAuthenticated, isAdmin } = useAuth();
     
-    if (!isAdmin) {
-        return <Navigate to="/" replace />; 
-    }
-
-    return children ? <>{children}</> : <Outlet />;
+    if (!isAuthenticated) return <Navigate to="/login" replace />;
+    if (!isAdmin) return <Navigate to="/" replace />;
+    return <DefaultLayout>{element}</DefaultLayout>;
 };
-
-
-// --- Roteador Principal ---
 
 const AppRouter: React.FC = () => {
     return (
@@ -49,15 +35,12 @@ const AppRouter: React.FC = () => {
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
                 
-                {/* -------------------- Rotas Protegidas (Geral) -------------------- */}
-                <Route element={<ProtectedRoute />}>
-                    <Route path="/" element={<DashboardPage />} />
-                    <Route path="/person/:id" element={<PersonCardPage />} />
+                {/* -------------------- Rotas Protegidas (Geral: USER e ADMIN) -------------------- */}
+                <Route path="/" element={<ProtectedRoute element={<DashboardPage />} />} />
+                <Route path="/person/:id" element={<ProtectedRoute element={<PersonCardPage />} />} />
 
-                    {/* -------------------- Rotas Protegidas (Admin) -------------------- */}
-                    {/* A tela do catálogo de vacinas é exclusiva do Admin */}
-                    <Route path="/catalog" element={<AdminRoute><VaccineCatalogPage /></AdminRoute>} />
-                </Route>
+                {/* -------------------- Rotas Protegidas (Somente ADMIN) -------------------- */}
+                <Route path="/catalog" element={<AdminRoute element={<VaccineCatalogPage />} />} />
 
                 {/* -------------------- Catch-all (404) -------------------- */}
                 <Route path="*" element={<NotFoundPage />} />
