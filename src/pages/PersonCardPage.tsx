@@ -1,9 +1,12 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { usePersonCard } from '../hooks/usePersonCard';
 import { useParams } from 'react-router-dom';
-import type { DoseStatus, DoseType, VaccineDto, VaccinationDto } from '../types';
+import type { DoseStatus, DoseType, VaccineDto, VaccinationDto, CreatePersonRequest } from '../types';
 import ModalVaccinationForm from '../components/modals/ModalVaccinationForm';
-import { VACCINE_RULES, getUniqueDoseTypes } from '../utils/vaccineRules';
+import ModalPersonForm from '../components/modals/ModalPersonForm';
+import ConfirmationModal from '../components/modals/ConfirmationModal';
+import { getUniqueDoseTypes } from '../utils/vaccineRules';
+import { toast } from 'sonner';
 
 const PersonCardPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -14,25 +17,26 @@ const PersonCardPage: React.FC = () => {
         vaccineMatrix, 
         registerDose, 
         updateDose, 
-        deleteDose, 
+        deleteDose,
+        updatePersonData, 
+        deletePerson,    
         fetchData,
         isAdmin,
         vaccineCatalog 
     } = usePersonCard();
     
-    // Estado do Modal
-    const [isModalOpen, setIsModalOpen] = useState(false);
+    // Estados dos Modais
+    const [isDoseModalOpen, setIsDoseModalOpen] = useState(false);
+    const [isEditPersonModalOpen, setIsEditPersonModalOpen] = useState(false);
+    const [isDeletePersonModalOpen, setIsDeletePersonModalOpen] = useState(false);
+    
     const [doseContext, setDoseContext] = useState<{ vaccine: VaccineDto, doseType: DoseType, existingDose?: VaccinationDto } | null>(null);
 
-    // 1. Agrupamento por Categoria
     const groupedMatrix = useMemo(() => {
         const groups = new Map<string, typeof vaccineMatrix>();
-        
         vaccineMatrix.forEach(item => {
             const categoryName = item.category || 'Outras';
-            if (!groups.has(categoryName)) {
-                groups.set(categoryName, []);
-            }
+            if (!groups.has(categoryName)) groups.set(categoryName, []);
             groups.get(categoryName)?.push(item);
         });
         return Array.from(groups.entries());
@@ -46,71 +50,113 @@ const PersonCardPage: React.FC = () => {
         }
     }, [groupedMatrix, activeCategory]);
 
-    // Definição do Handler de Fechamento (Correção do Erro de Escopo)
-    const handleCloseModal = useCallback(() => {
-        setIsModalOpen(false);
+    // --- HANDLERS ---
+
+    const handleCloseDoseModal = useCallback(() => {
+        setIsDoseModalOpen(false);
         setDoseContext(null);
     }, []);
 
     const handleCellClick = (vaccine: VaccineDto, doseType: DoseType, existingDose?: VaccinationDto) => {
         if (!isAdmin && existingDose) {
-            alert("Usuários não-Admin só podem visualizar doses registradas.");
+            toast.info("Apenas administradores podem editar doses já aplicadas."); 
             return;
         }
         setDoseContext({ vaccine, doseType, existingDose });
-        setIsModalOpen(true);
+        setIsDoseModalOpen(true);
     };
 
-    const handleSuccess = () => {
-        setIsModalOpen(false);
+    const handleDoseSuccess = () => {
+        setIsDoseModalOpen(false);
         fetchData();
     };
 
-    if (loading) {
-        return <div className="p-8 text-center text-xl text-indigo-600">Carregando Cartão de Vacinação...</div>;
-    }
-    
-    if (error || !personData) {
-        return <div className="p-8 text-center text-xl text-red-600 font-semibold">{error || "Pessoa não encontrada."}</div>;
-    }
+    const handleUpdatePerson = async (data: CreatePersonRequest) => {
+        await updatePersonData(data);
+        setIsEditPersonModalOpen(false);
+    };
+
+    const handleConfirmDeletePerson = async () => {
+        try {
+            await deletePerson();
+            toast.success("Paciente excluído. Redirecionando...");
+        } catch (err: any) {
+            toast.error(err.message || "Erro ao excluir paciente.");
+        } finally {
+            setIsDeletePersonModalOpen(false);
+        }
+    };
+
+    if (loading) return <div className="p-8 text-center text-xl text-indigo-600">Carregando Cartão de Vacinação...</div>;
+    if (error || !personData) return <div className="p-8 text-center text-xl text-red-600 font-semibold">{error || "Pessoa não encontrada."}</div>;
 
     const statusClasses: Record<DoseStatus, string> = {
-        TOMADA: 'bg-green-500 text-white',
-        FALTOSO: 'bg-red-500 text-white cursor-pointer hover:bg-red-600',
-        VAZIA: 'bg-gray-200 text-gray-500 cursor-pointer hover:bg-gray-300',
+        TOMADA: 'bg-green-500 text-white shadow-sm',
+        FALTOSO: 'bg-red-50 text-red-600 border border-red-200 cursor-pointer hover:bg-red-100 font-semibold',
+        VAZIA: 'bg-gray-100 text-gray-400 cursor-pointer hover:bg-gray-200 border border-gray-200',
     };
     
     const genderLabels: Record<string, string> = { M: 'Masculino', F: 'Feminino', O: 'Outro' };
+    const genderIcons: Record<string, string> = { M: '👨', F: '👩', O: '👤' };
 
     return (
-        <div className="space-y-6">
-            {/* Cabeçalho */}
-            <div className="bg-white p-6 shadow-xl rounded-lg border border-gray-200">
-                <h1 className="text-3xl font-extrabold text-indigo-600 flex justify-between items-center">
-                    {personData.name}
+        <div className="space-y-6 max-w-7xl mx-auto">
+            {/* --- CABEÇALHO DO CARTÃO --- */}
+            <div className="bg-white p-6 shadow-lg rounded-2xl border border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                
+                <div>
+                    <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">
+                        {personData.name}
+                    </h1>
+                    
+                    <div className="flex flex-wrap gap-3 mt-3">
+                        <div className="inline-flex items-center px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-sm font-medium border border-blue-100">
+                            <span className="mr-1.5">🎂</span>
+                            {personData.age} anos
+                        </div>
+
+                        <div className="inline-flex items-center px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-sm font-medium border border-purple-100">
+                            <span className="mr-1.5">{genderIcons[personData.gender] || '👤'}</span>
+                            {genderLabels[personData.gender]}
+                        </div>
+
+                        <div className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-sm font-medium border border-emerald-100">
+                            <span className="mr-1.5">💉</span>
+                            {personData.vaccinations.length} doses registradas
+                        </div>
+                    </div>
+                </div>
+
+                <div className="flex space-x-3 w-full sm:w-auto">
                     <button
-                        onClick={() => alert(`Abrir modal de edição para ${personData.name}`)}
-                        className="text-sm font-medium text-gray-500 hover:text-gray-700"
+                        onClick={() => setIsEditPersonModalOpen(true)}
+                        className="flex-1 sm:flex-none items-center justify-center px-4 py-2 bg-white border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors"
                     >
-                        Editar Dados
+                        ✏️ Editar Dados
                     </button>
-                </h1>
-                <p className="text-gray-600 mt-1">
-                    **Idade:** {personData.age} anos | **Gênero:** {genderLabels[personData.gender]} | **Total de Doses:** {personData.vaccinations.length}
-                </p>
+
+                    {isAdmin && (
+                        <button
+                            onClick={() => setIsDeletePersonModalOpen(true)}
+                            className="flex-1 sm:flex-none items-center justify-center px-4 py-2 bg-red-50 border border-red-200 rounded-lg shadow-sm text-sm font-medium text-red-700 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors"
+                        >
+                            🗑️ Excluir Paciente
+                        </button>
+                    )}
+                </div>
             </div>
 
-            {/* Matriz */}
-            <div className="bg-white shadow-xl rounded-lg">
-                <nav className="flex space-x-1 border-b border-gray-200 p-2">
+            {/* --- MATRIZ DE VACINAS --- */}
+            <div className="bg-white shadow-xl rounded-2xl border border-gray-100 overflow-hidden">
+                <nav className="flex space-x-1 bg-gray-50/50 p-2 overflow-x-auto">
                     {groupedMatrix.map(([categoryName]) => (
                         <button
                             key={categoryName}
                             onClick={() => setActiveCategory(categoryName)}
-                            className={`px-4 py-2 text-sm font-medium rounded-t-lg transition-colors ${
+                            className={`whitespace-nowrap px-5 py-2.5 text-sm font-medium rounded-xl transition-all duration-200 ${
                                 activeCategory === categoryName
-                                    ? 'bg-white text-indigo-600 border-b-2 border-indigo-600'
-                                    : 'text-gray-500 hover:bg-gray-100'
+                                    ? 'bg-white text-indigo-600 shadow-md ring-1 ring-black/5'
+                                    : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'
                             }`}
                         >
                             {categoryName}
@@ -118,35 +164,41 @@ const PersonCardPage: React.FC = () => {
                     ))}
                 </nav>
 
-                <div className="p-4 overflow-x-auto">
+                <div className="overflow-x-auto">
                     {activeCategory && (
-                        <table className="min-w-full divide-y divide-gray-200">
+                        <table className="min-w-full divide-y divide-gray-100">
                             <thead className="bg-gray-50">
                                 <tr>
-                                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/4">Vacina</th>
-                                    {/* Gera cabeçalhos dinamicamente (D1, D2, etc.) */}
+                                    <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider w-1/3">
+                                        Vacina
+                                    </th>
                                     {getUniqueDoseTypes().map(dose => (
-                                        <th key={dose} className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        <th key={dose} className="px-4 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                                             {dose}
                                         </th>
                                     ))}
                                 </tr>
                             </thead>
-                            <tbody className="bg-white divide-y divide-gray-200">
+                            <tbody className="bg-white divide-y divide-gray-100">
                                 {groupedMatrix.find(([name]) => name === activeCategory)?.[1].map(matrixItem => (
-                                    <tr key={matrixItem.id} className="hover:bg-indigo-50 transition duration-150">
-                                        <td className="px-4 py-4 font-medium text-gray-900 whitespace-nowrap">
+                                    <tr key={matrixItem.id} className="hover:bg-gray-50/80 transition-colors">
+                                        <td className="px-6 py-4 text-sm font-semibold text-gray-800 whitespace-nowrap">
                                             {matrixItem.name}
                                         </td>
-                                        {matrixItem.doses.map(dose => (
-                                            <td key={dose.doseType} className="px-4 py-2 text-center">
-                                                <div
-                                                    className={`inline-block w-full px-2 py-1 rounded-full text-xs font-bold ${statusClasses[dose.status]} transition-colors duration-150`}
-                                                    title={dose.status === 'TOMADA' ? `Tomada em: ${dose.vaccination?.applicationDate.split('T')[0]}` : `Status: ${dose.status}`}
-                                                    onClick={() => (dose.status !== 'VAZIA' || dose.doseType === 'D1' ) && handleCellClick(matrixItem, dose.doseType, dose.vaccination)}
+                                        {matrixItem.doses.map((dose, idx) => (
+                                            <td key={`${matrixItem.id}-${dose.doseType}-${idx}`} className="px-2 py-3 text-center">
+                                                <button
+                                                    disabled={dose.status === 'VAZIA' && dose.doseType !== 'D1'} 
+                                                    onClick={() => (dose.status !== 'VAZIA' || dose.doseType === 'D1' || isAdmin ) && handleCellClick(matrixItem, dose.doseType, dose.vaccination)}
+                                                    className={`
+                                                        inline-flex items-center justify-center h-8 w-12 rounded-lg text-xs font-bold transition-all duration-200
+                                                        ${statusClasses[dose.status]}
+                                                        ${(dose.status === 'VAZIA' && !isAdmin) ? 'opacity-50 cursor-not-allowed' : 'hover:scale-105 active:scale-95'}
+                                                    `}
+                                                    title={dose.status === 'TOMADA' ? `Aplicado em: ${dose.vaccination?.applicationDate.split('T')[0]}` : 'Clique para registrar'}
                                                 >
-                                                    {dose.status === 'TOMADA' ? 'OK' : (dose.status === 'FALTOSO' ? 'FALTA' : '-')}
-                                                </div>
+                                                    {dose.status === 'TOMADA' ? 'OK' : (dose.status === 'FALTOSO' ? '!' : '-')}
+                                                </button>
                                             </td>
                                         ))}
                                     </tr>
@@ -157,17 +209,35 @@ const PersonCardPage: React.FC = () => {
                 </div>
             </div>
 
-            {/* Modal */}
+            {/* --- MODAIS --- */}
             <ModalVaccinationForm
-                isOpen={isModalOpen}
-                onClose={handleCloseModal}
+                isOpen={isDoseModalOpen}
+                onClose={handleCloseDoseModal}
                 doseContext={doseContext}
                 onRegister={registerDose}
                 onUpdate={updateDose}
                 onDelete={deleteDose}
-                onSuccess={handleSuccess}
+                onSuccess={handleDoseSuccess}
                 vaccineCatalog={vaccineCatalog} 
-                personId={personData!.id} 
+                personId={personData.id} 
+            />
+
+            <ModalPersonForm
+                isOpen={isEditPersonModalOpen}
+                onClose={() => setIsEditPersonModalOpen(false)}
+                personToEdit={personData}
+                onSuccess={(data) => handleUpdatePerson(data)} 
+            />
+
+            <ConfirmationModal
+                isOpen={isDeletePersonModalOpen}
+                onClose={() => setIsDeletePersonModalOpen(false)}
+                onConfirm={handleConfirmDeletePerson}
+                title="Excluir Paciente"
+                message={`ATENÇÃO: Tem certeza que deseja excluir o paciente ${personData.name} e TODO o seu histórico de vacinas? Esta ação não pode ser desfeita.`}
+                confirmLabel="Sim, Excluir"
+                cancelLabel="Cancelar"
+                variant="danger"
             />
         </div>
     );

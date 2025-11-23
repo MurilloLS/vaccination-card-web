@@ -2,8 +2,8 @@ import { useState, useCallback, useEffect, useMemo } from 'react';
 import PersonService from '../api/person';
 import VaccineService from '../api/vaccine';
 import VaccinationService from '../api/vaccination';
-import { getDoseStatus, VACCINE_RULES } from '../utils/vaccineRules'; // DoseStatus vem de types agora
-import { useParams } from 'react-router-dom';
+import { getDoseStatus, VACCINE_RULES } from '../utils/vaccineRules'; 
+import { useParams, useNavigate } from 'react-router-dom'; 
 import { useAuth } from '../context/AuthContext';
 import type { 
     PersonCardDto, 
@@ -12,7 +12,8 @@ import type {
     CreateVaccinationRequest, 
     UpdateVaccinationRequest,
     VaccinationDto,
-    DoseStatus
+    DoseStatus,
+    UpdatePersonRequest 
 } from '../types';
 
 interface PersonCardState {
@@ -29,16 +30,20 @@ const initialState: PersonCardState = {
     error: null,
 };
 
-interface VaccineMatrixItem extends VaccineDto {
+export interface VaccineMatrixItem extends VaccineDto {
     doses: { doseType: DoseType, status: DoseStatus, vaccination?: VaccinationDto }[];
 }
 
+// --- Hook ---
+
 export const usePersonCard = () => {
     const { id } = useParams<{ id: string }>();
+    const navigate = useNavigate(); 
     const personId = parseInt(id || '0');
     const [state, setState] = useState<PersonCardState>(initialState);
     const { isAdmin } = useAuth();
     
+    // 1. Buscar Dados
     const fetchData = useCallback(async () => {
         if (!personId) return;
 
@@ -66,6 +71,23 @@ export const usePersonCard = () => {
         fetchData();
     }, [fetchData]);
 
+    // 2. Ações de Pessoa
+
+    const updatePersonData = useCallback(async (data: UpdatePersonRequest) => {
+        if (!state.personData) return;
+        await PersonService.update(state.personData.id, data);
+        await fetchData(); 
+    }, [state.personData, fetchData]);
+
+    const deletePerson = useCallback(async () => {
+        if (!state.personData) return;
+        if (!isAdmin) throw new Error("Acesso negado: Somente administradores podem excluir pacientes.");
+
+        await PersonService.remove(state.personData.id);
+        navigate('/'); 
+    }, [state.personData, isAdmin, navigate]);
+
+    // 3. Matriz de Vacinas
     const vaccineMatrix = useMemo((): VaccineMatrixItem[] => {
         if (!state.personData || !state.vaccineCatalog) return [];
 
@@ -93,8 +115,9 @@ export const usePersonCard = () => {
                 doses
             } as VaccineMatrixItem;
         });
-
     }, [state.personData, state.vaccineCatalog]);
+
+    // 4. Ações de Vacinação 
 
     const registerDose = useCallback(async (data: Omit<CreateVaccinationRequest, 'personId'>) => {
         if (!state.personData) return;
@@ -137,7 +160,9 @@ export const usePersonCard = () => {
         registerDose,
         updateDose,
         deleteDose,
+        updatePersonData,
+        deletePerson,
         fetchData, 
-        isAdmin,
+        isAdmin
     };
 };
