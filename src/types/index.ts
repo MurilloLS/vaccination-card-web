@@ -85,12 +85,10 @@ export interface CreateVaccinationRequest {
     vaccineId: number;
     dose: DoseType;
     applicationDate: string; 
-    applicationLocation: string; 
 }
 
 export interface UpdateVaccinationRequest {
     dose: DoseType;
     applicationDate: string; 
-    applicationLocation: string; 
     vaccineId: number;
 }

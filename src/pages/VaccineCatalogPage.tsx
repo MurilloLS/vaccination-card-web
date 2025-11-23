@@ -160,6 +160,7 @@ const VaccineCatalogPage: React.FC = () => {
                 onClose={handleCloseModal}
                 vaccineToEdit={vaccineToEdit}
                 onSuccess={handleSaveOrUpdate}
+                onDelete={removeVaccine}
             />
 
             {/* Modal de Confirmação de Exclusão */}
