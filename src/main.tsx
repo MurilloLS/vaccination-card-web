@@ -1,15 +1,15 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App.tsx';
 import './index.css';
-// Importação do Provider
+
 import { AuthProvider } from './context/AuthContext.tsx'; 
+import AppRouter from './router/AppRouter.tsx';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {/* Envolvemos a App no AuthProvider para que o contexto de sessão seja global */}
     <AuthProvider>
-        <App />
+        {/* O Roteador gerencia a navegação e a proteção das telas */}
+        <AppRouter /> 
     </AuthProvider>
   </React.StrictMode>,
 );
