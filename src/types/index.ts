@@ -1,53 +1,62 @@
 // Tipos de Domínio e DTOs (Baseado nos DTOs C#)
 
-// Constante para DoseType (Baseado em src/VaccinationCard.Domain/Constantes/DoseType.cs)
+// --- Tipos Base de Enumeração ---
+
 export const DOSE_TYPES = {
-    Dose1: 'D1', 
-    Dose2: 'D2', 
-    Dose3: 'D3', 
-    Reforco1: 'R1', 
-    Reforco2: 'R2',
-} as const; // O 'as const' garante que são strings literais.
+    Dose1: 'D1',     // Tipo - 1 dose
+    Dose2: 'D2',     // Tipo - 2 dose
+    Dose3: 'D3',     // Tipo - 3 dose
+    Reforco1: 'R1',  // Tipo - 1 reforço
+    Reforco2: 'R2',  // Tipo - 2 reforço
+} as const; 
 
 export type DoseType = typeof DOSE_TYPES[keyof typeof DOSE_TYPES];
+export type GenderType = 'M' | 'F' | 'O'; // Masculino, Feminino, Outro
 
-// Baseado em AuthResponseDto.cs
+// --- DTOs de Resposta (GET) ---
+
 export interface AuthResponseDto {
     id: number;
     username: string;
     token: string;
-    // O Role (Permissão) geralmente é injetado ou decodificado do Token. 
-    // Vamos incluí-lo para usarmos no AuthContext.
     role: 'ADMIN' | 'USER'; 
 }
 
-// Baseado em PersonDto.cs
 export interface PersonDto {
     id: number;
     name: string;
     age: number;
-    gender: 'M' | 'F' | 'O'; // 'O' para Outros
+    gender: GenderType; 
 }
 
-// Baseado em VaccineDto.cs
 export interface VaccineDto {
     id: number;
     name: string;
-    category: string; // Mapeado de 'Category' em C# para 'category' em TS (convenção camelCase)
+    category: string; 
 }
 
-// Baseado em VaccinationDto.cs
 export interface VaccinationDto {
     id: number;
     personId: number;
     personName: string;
     vaccineId: number;
     vaccineName: string; 
-    dose: DoseType; // Usando o tipo literal que definimos
-    applicationDate: string; // Usamos string para representar DateTime (ISO 8601)
+    dose: DoseType; 
+    applicationDate: string; // ISO 8601 string (ex: "2025-01-20T00:00:00")
 }
 
-// Baseado em PersonCardDto.cs
 export interface PersonCardDto extends PersonDto {
     vaccinations: VaccinationDto[];
+}
+
+// --- DTOs de Requisição (POST/PUT) ---
+
+export interface CreatePersonRequest {
+    name: string;
+    age: number;
+    gender: GenderType;
+}
+
+export interface UpdatePersonRequest extends CreatePersonRequest {
+    // Não precisa de ID, pois ele vai na URL, mas herda as propriedades de Create
 }
