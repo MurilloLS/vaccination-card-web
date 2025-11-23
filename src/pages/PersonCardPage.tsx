@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { usePersonCard } from '../hooks/usePersonCard';
-import { useParams } from 'react-router-dom';
 import type { DoseStatus, DoseType, VaccineDto, VaccinationDto, CreatePersonRequest } from '../types';
 import ModalVaccinationForm from '../components/modals/ModalVaccinationForm';
 import ModalPersonForm from '../components/modals/ModalPersonForm';
@@ -9,7 +8,6 @@ import { getUniqueDoseTypes } from '../utils/vaccineRules';
 import { toast } from 'sonner';
 
 const PersonCardPage: React.FC = () => {
-    const { id } = useParams<{ id: string }>();
     const { 
         loading, 
         error, 
@@ -187,23 +185,37 @@ const PersonCardPage: React.FC = () => {
                                         </td>
                                         {matrixItem.doses.map((dose, idx) => (
                                             <td key={`${matrixItem.id}-${dose.doseType}-${idx}`} className="px-2 py-3 text-center">
-                                                <button
-                                                    disabled={dose.status === 'VAZIA' && dose.doseType !== 'D1'} 
-                                                    onClick={() => (dose.status !== 'VAZIA' || dose.doseType === 'D1' || isAdmin ) && handleCellClick(matrixItem, dose.doseType, dose.vaccination)}
-                                                    className={`
-                                                        inline-flex items-center justify-center h-8 w-12 rounded-lg text-xs font-bold transition-all duration-200
-                                                        ${statusClasses[dose.status]}
-                                                        ${(dose.status === 'VAZIA' && !isAdmin) ? 'opacity-50 cursor-not-allowed' : 'hover:scale-105 active:scale-95'}
-                                                    `}
-                                                    title={dose.status === 'TOMADA' ? `Aplicado em: ${dose.vaccination?.applicationDate.split('T')[0]}` : 'Clique para registrar'}
-                                                >
-                                                    {dose.status === 'TOMADA' ? 'OK' : (dose.status === 'FALTOSO' ? '!' : '-')}
-                                                </button>
+                                                
+                                                {/* CONDICIONAL VISUAL: Aplicável vs Não Aplicável */}
+                                                {dose.isApplicable ? (
+                                                    <button
+                                                        disabled={dose.status === 'VAZIA' && dose.doseType !== 'D1'} 
+                                                        onClick={() => (dose.status !== 'VAZIA' || dose.doseType === 'D1' || isAdmin ) && handleCellClick(matrixItem, dose.doseType, dose.vaccination)}
+                                                        className={`
+                                                            inline-flex items-center justify-center h-8 w-12 rounded-lg text-xs font-bold transition-all duration-200 border
+                                                            ${statusClasses[dose.status]}
+                                                            ${(dose.status === 'VAZIA' && !isAdmin) ? 'opacity-60 cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400' : 'hover:scale-105 active:scale-95'}
+                                                        `}
+                                                        title={dose.status === 'TOMADA' ? `Aplicado em: ${dose.vaccination?.applicationDate.split('T')[0]}` : (dose.status === 'VAZIA' ? 'Bloqueado (Aguarde a dose anterior ou idade)' : 'Clique para registrar')}
+                                                    >
+                                                        {/* ÍCONES DENTRO DO BOTÃO */}
+                                                        {dose.status === 'TOMADA' && 'OK'}
+                                                        {dose.status === 'FALTOSO' && '!'}
+                                                        {dose.status === 'VAZIA' && (
+                                                            <span className="text-[10px]">🔒</span>
+                                                        )}
+                                                    </button>
+                                                ) : (
+                                                    <span className="text-gray-300 font-light select-none" title="Dose não aplicável para esta vacina">
+                                                        —
+                                                    </span>
+                                                )}
+
                                             </td>
                                         ))}
                                     </tr>
                                 ))}
-                            </tbody>
+                        </tbody>
                         </table>
                     )}
                 </div>

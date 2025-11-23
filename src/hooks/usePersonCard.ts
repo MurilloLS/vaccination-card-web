@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useMemo } from 'react';
 import PersonService from '../api/person';
 import VaccineService from '../api/vaccine';
 import VaccinationService from '../api/vaccination';
-import { getDoseStatus, getUniqueDoseTypes } from '../utils/vaccineRules';
+import { getDoseStatus, getUniqueDoseTypes, isDoseInSchedule } from '../utils/vaccineRules';
 import { useParams, useNavigate } from 'react-router-dom'; 
 import { useAuth } from '../context/AuthContext';
 import type { 
@@ -103,7 +103,7 @@ export const usePersonCard = () => {
                 const status = getDoseStatus(personAge, history, vaccine, targetDose);
                 const vaccination = history.find(v => v.vaccineId === vaccine.id && v.dose === targetDose);
                 
-                const isApplicable = status !== 'VAZIA' || !!vaccination;
+                const isApplicable = isDoseInSchedule(vaccine.id, targetDose);
 
                 return {
                     doseType: targetDose,
