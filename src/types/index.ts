@@ -13,6 +13,19 @@ export const DOSE_TYPES = {
 export type DoseType = typeof DOSE_TYPES[keyof typeof DOSE_TYPES];
 export type GenderType = 'M' | 'F' | 'O'; // Masculino, Feminino, Outro
 
+
+export const VACCINE_CATEGORY_MAP: Record<string, number> = {
+    'Carteina Nacional de Vacinação': 1, 
+    'Anti Rabica': 2,   
+    'BCG de Contato': 3,      
+    'Vacinas Particulares': 4,      
+    'Outras Vacinas': 5,
+};
+
+export const VACCINE_CATEGORIES = Object.keys(VACCINE_CATEGORY_MAP);
+
+export type VaccineCategory = keyof typeof VACCINE_CATEGORY_MAP;
+
 // Exportado globalmente para ser usado em hooks, utils e componentes
 export type DoseStatus = 'TOMADA' | 'FALTOSO' | 'VAZIA';
 
@@ -45,8 +58,7 @@ export interface VaccinationDto {
     vaccineId: number;
     vaccineName: string; 
     dose: DoseType; 
-    applicationDate: string; // ISO 8601 string
-    // applicationLocation removido pois a API C# não retorna este campo no GET
+    applicationDate: string; 
 }
 
 export interface PersonCardDto extends PersonDto {
@@ -65,23 +77,21 @@ export interface UpdatePersonRequest extends CreatePersonRequest {}
 
 export interface CreateVaccineRequest {
     name: string;
-    category: string;
+    categoryId: number;
 }
 
 export interface UpdateVaccineRequest extends CreateVaccineRequest {}
 
-// Para criar uma nova vacinação (POST /Vaccinations)
 export interface CreateVaccinationRequest {
     personId: number;
     vaccineId: number;
     dose: DoseType;
     applicationDate: string; 
-    applicationLocation: string; // Obrigatório no envio
+    applicationLocation: string; 
 }
 
-// Para atualizar uma dose existente (PUT /Vaccinations/{id})
 export interface UpdateVaccinationRequest {
     dose: DoseType;
     applicationDate: string; 
-    applicationLocation: string; // Obrigatório no envio
+    applicationLocation: string; 
 }
