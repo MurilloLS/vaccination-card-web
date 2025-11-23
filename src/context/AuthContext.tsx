@@ -12,14 +12,23 @@ interface AuthContextType {
     signOut: () => void;
 }
 
+// 1. Adicionamos 'loading' à interface
+interface AuthContextType {
+    user: AuthResponseDto | null;
+    isAdmin: boolean;
+    isAuthenticated: boolean;
+    loading: boolean; // <--- NOVO
+    signIn: (data: LoginRequest) => Promise<AuthResponseDto>; 
+    signOut: () => void;
+}
+
 const initialAuthContext: AuthContextType = {
     user: null,
     isAdmin: false,
     isAuthenticated: false,
+    loading: true,
     signIn: () => Promise.reject(new Error('AuthContext não inicializado!')), 
-    signOut: () => {
-        console.warn('signOut called before AuthProvider was mounted.');
-    },
+    signOut: () => console.warn('signOut called before AuthProvider was mounted.'),
 };
 
 // 2. Criação do Contexto
@@ -32,6 +41,7 @@ interface AuthProviderProps {
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const [user, setUser] = useState<AuthResponseDto | null>(null);
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const storedToken = localStorage.getItem('token');
@@ -53,6 +63,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                 localStorage.clear();
             }
         }
+        setLoading(false);
     }, []);
 
     // Função de Login
@@ -89,6 +100,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         user,
         isAuthenticated: !!user,
         isAdmin: user?.role === 'ADMIN', 
+        loading,
         signIn,
         signOut,
     };
