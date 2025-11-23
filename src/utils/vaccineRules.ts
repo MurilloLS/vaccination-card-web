@@ -1,24 +1,24 @@
-import type { DoseType, VaccinationDto, VaccineDto, DoseStatus } from '../types';
+import { DOSE_TYPES, type DoseType, type VaccinationDto, type VaccineDto, type DoseStatus } from '../types';
 
-// --- Regras de Negócio do Calendário (Mapeamento Vacina -> Regra) ---
+// --- Regras de Negócio (Mapeamento Estático) ---
 
 export interface VaccineRule {
     recommendedDoses: DoseType[];
     minAgeMonths?: number;
 }
 
-export const VACCINE_RULES: Record<number, VaccineRule> = {
-    // ID da Vacina 1: Exemplo de vacina de 2 doses
-    1: { recommendedDoses: ['D1', 'D2'] }, 
-    // ID da Vacina 2: Exemplo de vacina de 3 doses e 2 reforços (Ex: Hepatite B + Polio)
-    2: { recommendedDoses: ['D1', 'D2', 'D3', 'R1', 'R2'], minAgeMonths: 0 }, 
+// 1. REGRA CORINGA
+const DEFAULT_RULE: VaccineRule = {
+    recommendedDoses: ['D1', 'D2', 'D3', 'R1', 'R2'] 
 };
 
-// --- Funções de Lógica Pura ---
+// Regras Específicas (Opcional)
+export const VACCINE_RULES: Record<number, VaccineRule> = {
+    1: { recommendedDoses: ['D1', 'D2', 'D3', 'R1', 'R2'] }, 
+};
 
-/**
- * Lógica pura para determinar o status de uma dose específica.
- */
+// --- Funções ---
+
 export const getDoseStatus = (
     personAge: number, 
     vaccinationHistory: VaccinationDto[], 
@@ -26,21 +26,14 @@ export const getDoseStatus = (
     targetDose: DoseType
 ): DoseStatus => {
     const doseTaken = vaccinationHistory.find(v => v.vaccineId === vaccine.id && v.dose === targetDose);
-    if (doseTaken) {
-        return 'TOMADA';
-    }
+    if (doseTaken) return 'TOMADA';
 
-    const rules = VACCINE_RULES[vaccine.id];
-    if (!rules) {
-        return 'VAZIA'; 
-    }
-
+    const rules = VACCINE_RULES[vaccine.id] || DEFAULT_RULE;
+    
     const { recommendedDoses } = rules;
     const targetDoseIndex = recommendedDoses.indexOf(targetDose);
 
-    if (targetDoseIndex === -1) {
-        return 'VAZIA';
-    }
+    if (targetDoseIndex === -1) return 'VAZIA';
     
     if (targetDoseIndex === 0) {
         return 'FALTOSO';
@@ -48,24 +41,12 @@ export const getDoseStatus = (
         const previousDoseType = recommendedDoses[targetDoseIndex - 1];
         const previousDoseTaken = vaccinationHistory.some(v => v.vaccineId === vaccine.id && v.dose === previousDoseType);
         
-        if (previousDoseTaken) {
-            return 'FALTOSO';
-        }
+        if (previousDoseTaken) return 'FALTOSO';
     }
+    
     return 'VAZIA';
 };
 
-/**
- * Retorna uma lista ordenada e única de todos os tipos de dose para o cabeçalho da tabela.
- */
 export const getUniqueDoseTypes = (): DoseType[] => {
-    const allDoses = Object.values(VACCINE_RULES)
-        .flatMap(r => r.recommendedDoses);
-        
-    const uniqueDoses = Array.from(new Set(allDoses));
-    
-    // Ordenação alfabética simples (D1, D2... R1)
-    uniqueDoses.sort((a, b) => a.localeCompare(b));
-        
-    return uniqueDoses as DoseType[];
+    return Object.values(DOSE_TYPES);
 };
