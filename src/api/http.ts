@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 // URL Base da API C# (Assumindo a porta padrão de desenvolvimento)
-const API_BASE_URL = 'http://localhost:5000/api'; 
+const API_BASE_URL = 'http://localhost:5205/api'; 
 
 const http = axios.create({
     baseURL: API_BASE_URL,

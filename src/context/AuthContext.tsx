@@ -1,22 +1,25 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import type { AuthResponseDto } from '../types'; 
+// Importamos a função de API e a tipagem do request
+import { login, type LoginRequest } from '../api/auth'; 
 
 // 1. Definição da Interface do Contexto
 interface AuthContextType {
     user: AuthResponseDto | null;
     isAdmin: boolean;
     isAuthenticated: boolean;
-    signIn: (username: string, token: string, role: 'ADMIN' | 'USER') => void; // Apenas simulação, a chamada real virá do hook
+    signIn: (data: LoginRequest) => Promise<AuthResponseDto>; 
     signOut: () => void;
 }
 
-// Valores iniciais padrão
 const initialAuthContext: AuthContextType = {
     user: null,
     isAdmin: false,
     isAuthenticated: false,
-    signIn: () => {},
-    signOut: () => {},
+    signIn: () => Promise.reject(new Error('AuthContext não inicializado!')), 
+    signOut: () => {
+        console.warn('signOut called before AuthProvider was mounted.');
+    },
 };
 
 // 2. Criação do Contexto
@@ -28,46 +31,52 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-    // Estado de sessão
     const [user, setUser] = useState<AuthResponseDto | null>(null);
 
-    // Efeito para carregar a sessão do LocalStorage no início
     useEffect(() => {
         const storedToken = localStorage.getItem('token');
-        const storedUser = localStorage.getItem('user');
+        const storedUserJson = localStorage.getItem('user');
 
-        if (storedToken && storedUser) {
+        if (storedToken && storedUserJson) {
             try {
-                // Parse do usuário (precisa da role, que assumimos estar no JSON)
-                const parsedUser: AuthResponseDto = JSON.parse(storedUser);
+                const parsedUser: Omit<AuthResponseDto, 'token'> & { role: 'ADMIN' | 'USER' } = JSON.parse(storedUserJson);
                 
-                setUser({
+                const fullUserData: AuthResponseDto = {
                     ...parsedUser,
                     token: storedToken,
-                    // Garante que a role seja 'ADMIN' ou 'USER'
                     role: parsedUser.role === 'ADMIN' ? 'ADMIN' : 'USER'
-                });
+                };
+
+                setUser(fullUserData);
             } catch (e) {
-                console.error("Failed to parse user data from localStorage", e);
-                localStorage.clear(); // Limpa dados corrompidos
+                console.error("Falha ao carregar dados do usuário do localStorage", e);
+                localStorage.clear();
             }
         }
     }, []);
 
     // Função de Login
-    const signIn = (
-        username: string, 
-        token: string, 
-        role: 'ADMIN' | 'USER'
-    ) => {
-        // Simulação de autenticação (os dados virão do DTO real da API)
-        const userData: AuthResponseDto = { id: 1, username, token, role };
+    const signIn = async (data: LoginRequest): Promise<AuthResponseDto> => {
+        try {
+            const response = await login(data); 
 
-        // Persistência: Armazena token e dados no LocalStorage
-        localStorage.setItem('token', token);
-        localStorage.setItem('user', JSON.stringify(userData));
+            const role: 'ADMIN' | 'USER' = response.username === 'admin' ? 'ADMIN' : 'USER'; 
+            
+            const fullUserData: AuthResponseDto = {
+                ...response,
+                role: role,
+            };
 
-        setUser(userData);
+            localStorage.setItem('token', fullUserData.token);
+            localStorage.setItem('user', JSON.stringify({ id: fullUserData.id, username: fullUserData.username, role: fullUserData.role })); 
+
+            setUser(fullUserData);
+
+            return fullUserData;
+
+        } catch (error) {
+            return Promise.reject(error);
+        }
     };
 
     // Função de Logout
@@ -76,11 +85,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setUser(null);
     };
 
-    // Objeto de valor para o Provedor
-    const value = {
+    const value: AuthContextType = {
         user,
         isAuthenticated: !!user,
-        isAdmin: user?.role === 'ADMIN', // A flag de segurança (RBAC)
+        isAdmin: user?.role === 'ADMIN', 
         signIn,
         signOut,
     };
@@ -92,7 +100,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 export const useAuth = () => {
     const context = useContext(AuthContext);
     if (!context) {
-        // Garante que useAuth só é chamado dentro do AuthProvider
         throw new Error('useAuth must be used within an AuthProvider');
     }
     return context;

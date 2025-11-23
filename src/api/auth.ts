@@ -2,7 +2,7 @@ import http from './http';
 import type { AuthResponseDto } from '../types';
 
 // DTOs de Request (Payloads)
-interface LoginRequest {
+export interface LoginRequest {
     username: string;
     password: string;
 }
@@ -29,6 +29,7 @@ export async function login(data: LoginRequest): Promise<AuthResponseDto> {
     }
 }
 
+// 2. Endpoint de Registro
 export async function register(data: RegisterRequest): Promise<void> {
     await http.post('/Auth/register', data);
 }
