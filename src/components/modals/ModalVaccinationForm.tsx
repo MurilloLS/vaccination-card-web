@@ -28,7 +28,6 @@ interface ModalVaccinationFormProps {
     personId: number;
 }
 
-// Removemos 'applicationLocation' da tipagem local, pois não vamos usar
 type VaccinationFormData = {
     dose: DoseType;
     applicationDate: string;
@@ -48,7 +47,6 @@ const ModalVaccinationForm: React.FC<ModalVaccinationFormProps> = ({
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     
-    // Removemos applicationLocation do estado inicial
     const [formData, setFormData] = useState<VaccinationFormData>({
         dose: 'D1' as DoseType, 
         applicationDate: new Date().toISOString().split('T')[0], 
@@ -83,11 +81,10 @@ const ModalVaccinationForm: React.FC<ModalVaccinationFormProps> = ({
         setError(null);
         setIsLoading(true);
 
-        // Removemos applicationLocation do payload
         const baseRequest = {
             dose: formData.dose,
             applicationDate: new Date(formData.applicationDate).toISOString(), 
-            applicationLocation: "Não Registrado" // Enviamos string fixa se a interface exigir, ou removemos do type
+            vaccineId: doseContext.vaccine.id
         };
 
         try {
