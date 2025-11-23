@@ -91,19 +91,16 @@ export const usePersonCard = () => {
         if (!state.personData || !state.vaccineCatalog) return [];
 
         const { personData, vaccineCatalog } = state;
-        const personAge = personData.age;
         const history = personData.vaccinations;
         
-        // 1. Pegamos todas as colunas (D1..R2)
         const allDoseTypes = getUniqueDoseTypes();
 
         return vaccineCatalog.map(vaccine => {
-            // 2. Iteramos sobre as COLUNAS
             const doses = allDoseTypes.map(targetDose => {
-                const status = getDoseStatus(personAge, history, vaccine, targetDose);
+                const status = getDoseStatus(history, vaccine, targetDose);
                 const vaccination = history.find(v => v.vaccineId === vaccine.id && v.dose === targetDose);
                 
-                const isApplicable = isDoseInSchedule(vaccine.id, targetDose);
+                const isApplicable = isDoseInSchedule(vaccine, targetDose);
 
                 return {
                     doseType: targetDose,
@@ -113,13 +110,10 @@ export const usePersonCard = () => {
                 };
             });
 
-            return {
-                ...vaccine,
-                doses
-            } as VaccineMatrixItem;
+            return { ...vaccine, doses } as VaccineMatrixItem;
         });
     }, [state.personData, state.vaccineCatalog]);
-
+    
     // Ações de Vacinação
     const registerDose = useCallback(async (data: Omit<CreateVaccinationRequest, 'personId'>) => {
         if (!state.personData) return;

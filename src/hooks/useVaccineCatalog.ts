@@ -4,7 +4,7 @@ import {
     type VaccineDto, 
     type CreateVaccineRequest, 
     type UpdateVaccineRequest,
-    VACCINE_CATEGORY_MAP
+    VACCINE_CATEGORY_MAP 
 } from '../types';
 import { useAuth } from '../context/AuthContext'; 
 import { AxiosError } from 'axios';
@@ -36,10 +36,10 @@ export const useVaccineCatalog = () => {
             const vaccines = await VaccineService.getAll();
             setState(prev => ({ ...prev, data: vaccines, loading: false }));
         } catch (error) {
-            console.error("Falha ao carregar catálogo de vacinas:", error);
+            console.error("Falha ao carregar catálogo:", error);
             const axiosError = error as AxiosError;
             const errorMessage = axiosError.response?.status === 403 
-                               ? "Acesso negado. Você não tem permissão para visualizar o catálogo."
+                               ? "Acesso negado."
                                : "Falha ao carregar o catálogo de vacinas.";
             setState(prev => ({ ...prev, error: errorMessage, loading: false }));
         }
@@ -52,10 +52,10 @@ export const useVaccineCatalog = () => {
         try {
             const newVaccineFromApi = await VaccineService.create(data);
             
-            // Se a API não devolveu o nome da categoria, nós o preenchemos manualmente usando o ID enviado
             const vaccineForState: VaccineDto = {
                 ...newVaccineFromApi,
-                category: getCategoryNameById(data.categoryId) 
+                category: getCategoryNameById(newVaccineFromApi.categoryId || data.categoryId),
+                maxDoses: data.maxDoses 
             };
 
             setState(prev => ({
@@ -74,12 +74,14 @@ export const useVaccineCatalog = () => {
         
         try {
             await VaccineService.update(id, data);
+            
             setState(prev => ({
                 ...prev,
                 data: prev.data.map(v => v.id === id ? { 
                     ...v, 
-                    name: data.name,
-                    category: getCategoryNameById(data.categoryId)
+                    name: data.name, 
+                    category: getCategoryNameById(data.categoryId),
+                    maxDoses: data.maxDoses
                 } : v)
             }));
         } catch (err) {
@@ -89,7 +91,6 @@ export const useVaccineCatalog = () => {
     
     const removeVaccine = useCallback(async (id: number) => {
         if (!isAdmin) throw new Error("Acesso negado.");
-        
         try {
             await VaccineService.remove(id);
             setState(prev => ({

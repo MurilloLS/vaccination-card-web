@@ -1,41 +1,22 @@
 import { DOSE_TYPES, type DoseType, type VaccinationDto, type VaccineDto, type DoseStatus } from '../types';
 
-// --- Regras de Negócio do Calendário (Mapeamento Vacina -> Regra) ---
-
-export interface VaccineRule {
-    recommendedDoses: DoseType[];
-    minAgeMonths?: number;
-}
-
-// 1. REGRA CORINGA
-const DEFAULT_RULE: VaccineRule = {
-    recommendedDoses: ['D1', 'D2', 'D3', 'R1', 'R2'],
-    minAgeMonths: 0
-};
-
-// Regras Específicas
-export const VACCINE_RULES: Record<number, VaccineRule> = {
-    1: { recommendedDoses: ['D1', 'D2', 'D3', 'R1', 'R2'], minAgeMonths: 2 }, 
-    2: { recommendedDoses: ['D1', 'D2', 'D3', 'R1', 'R2'], minAgeMonths: 0 },
-    3: { recommendedDoses: ['D1'], minAgeMonths: 6 }, 
-};
-
-// --- Funções ---
+// Cria a lista de doses dinamicamente a partir do tipo central, garantindo consistência
+const ALL_DOSES: DoseType[] = Object.values(DOSE_TYPES);
 
 /**
- * Verifica se uma dose faz parte do esquema vacinal da vacina (considerando regras e defaults).
- * Usado para distinguir "Bloqueado" de "Não Aplicável".
+ * Verifica se uma dose faz parte do esquema vacinal, baseado na propriedade maxDoses.
  */
-export const isDoseInSchedule = (vaccineId: number, dose: DoseType): boolean => {
-    const rules = VACCINE_RULES[vaccineId] || DEFAULT_RULE;
-    return rules.recommendedDoses.includes(dose);
+export const isDoseInSchedule = (vaccine: VaccineDto, dose: DoseType): boolean => {
+    const max = vaccine.maxDoses || 5; 
+    const allowedDoses = ALL_DOSES.slice(0, max);
+    return allowedDoses.includes(dose);
 };
 
 /**
- * Lógica pura para determinar o status de uma dose específica.
+ * Determina o status da dose (Verde, Vermelho, Cinza ou Traço).
  */
 export const getDoseStatus = (
-    personAge: number, 
+    // personAge removido pois não é mais usado
     vaccinationHistory: VaccinationDto[], 
     vaccine: VaccineDto,
     targetDose: DoseType
@@ -43,30 +24,20 @@ export const getDoseStatus = (
     const doseTaken = vaccinationHistory.find(v => v.vaccineId === vaccine.id && v.dose === targetDose);
     if (doseTaken) return 'TOMADA';
 
-    const rules = VACCINE_RULES[vaccine.id] || DEFAULT_RULE;
-    
-    const personAgeInMonths = personAge * 12;
-    if (rules.minAgeMonths !== undefined && personAgeInMonths < rules.minAgeMonths) {
+    if (!isDoseInSchedule(vaccine, targetDose)) {
         return 'VAZIA'; 
     }
-
-    const { recommendedDoses } = rules;
-    const targetDoseIndex = recommendedDoses.indexOf(targetDose);
-
-    if (targetDoseIndex === -1) return 'VAZIA';
     
-    if (targetDoseIndex === 0) {
-        return 'FALTOSO';
-    } else {
-        const previousDoseType = recommendedDoses[targetDoseIndex - 1];
-        const previousDoseTaken = vaccinationHistory.some(v => v.vaccineId === vaccine.id && v.dose === previousDoseType);
+    const targetDoseIndex = ALL_DOSES.indexOf(targetDose);
+    
+    if (targetDoseIndex === 0) return 'FALTOSO';
+    
+    const previousDoseType = ALL_DOSES[targetDoseIndex - 1];
+    const previousDoseTaken = vaccinationHistory.some(v => v.vaccineId === vaccine.id && v.dose === previousDoseType);
         
-        if (previousDoseTaken) return 'FALTOSO';
-    }
+    if (previousDoseTaken) return 'FALTOSO';
     
-    return 'VAZIA';
+    return 'VAZIA'; 
 };
 
-export const getUniqueDoseTypes = (): DoseType[] => {
-    return Object.values(DOSE_TYPES);
-};
+export const getUniqueDoseTypes = (): DoseType[] => ALL_DOSES;
