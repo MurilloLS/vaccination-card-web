@@ -9,9 +9,9 @@ export const PersonService = {
         return response.data;
     },
 
-    // GET /Persons/{id}/card
+    // GET /Persons/{id}
     getCard: async (id: number): Promise<PersonCardDto> => {
-        const response = await http.get<PersonCardDto>(`/Persons/${id}/card`);
+        const response = await http.get<PersonCardDto>(`/Persons/${id}`);
         return response.data;
     },
 

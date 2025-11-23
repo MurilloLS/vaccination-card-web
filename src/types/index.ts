@@ -13,6 +13,9 @@ export const DOSE_TYPES = {
 export type DoseType = typeof DOSE_TYPES[keyof typeof DOSE_TYPES];
 export type GenderType = 'M' | 'F' | 'O'; // Masculino, Feminino, Outro
 
+// Exportado globalmente para ser usado em hooks, utils e componentes
+export type DoseStatus = 'TOMADA' | 'FALTOSO' | 'VAZIA';
+
 // --- DTOs de Resposta (GET) ---
 
 export interface AuthResponseDto {
@@ -42,7 +45,8 @@ export interface VaccinationDto {
     vaccineId: number;
     vaccineName: string; 
     dose: DoseType; 
-    applicationDate: string; // ISO 8601 string (ex: "2025-01-20T00:00:00")
+    applicationDate: string; // ISO 8601 string
+    // applicationLocation removido pois a API C# não retorna este campo no GET
 }
 
 export interface PersonCardDto extends PersonDto {
@@ -51,7 +55,6 @@ export interface PersonCardDto extends PersonDto {
 
 // --- DTOs de Requisição (POST/PUT) ---
 
-// Para criar uma nova pessoa
 export interface CreatePersonRequest {
     name: string;
     age: number;
@@ -60,16 +63,12 @@ export interface CreatePersonRequest {
 
 export interface UpdatePersonRequest extends CreatePersonRequest {}
 
-
-// Para criar uma nova vacina
 export interface CreateVaccineRequest {
     name: string;
     category: string;
 }
 
-// Para atualizar uma vacina
 export interface UpdateVaccineRequest extends CreateVaccineRequest {}
-
 
 // Para criar uma nova vacinação (POST /Vaccinations)
 export interface CreateVaccinationRequest {
@@ -77,12 +76,12 @@ export interface CreateVaccinationRequest {
     vaccineId: number;
     dose: DoseType;
     applicationDate: string; 
-    applicationLocation: string;
+    applicationLocation: string; // Obrigatório no envio
 }
 
 // Para atualizar uma dose existente (PUT /Vaccinations/{id})
 export interface UpdateVaccinationRequest {
     dose: DoseType;
     applicationDate: string; 
-    applicationLocation: string;
+    applicationLocation: string; // Obrigatório no envio
 }

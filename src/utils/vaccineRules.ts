@@ -1,4 +1,4 @@
-import type { DoseType, VaccinationDto, VaccineDto } from '../types';
+import type { DoseType, VaccinationDto, VaccineDto, DoseStatus } from '../types';
 
 // --- Regras de Negócio do Calendário (Mapeamento Vacina -> Regra) ---
 
@@ -16,16 +16,8 @@ export const VACCINE_RULES: Record<number, VaccineRule> = {
 
 // --- Funções de Lógica Pura ---
 
-// Status de cada célula no Cartão
-export type DoseStatus = 'TOMADA' | 'FALTOSO' | 'VAZIA';
-
 /**
- * Lógica pura para determinar o status de uma dose específica de uma vacina para uma pessoa.
- * @param personAge Idade da pessoa em anos (simplificado).
- * @param vaccinationHistory O histórico de doses já tomadas pela pessoa.
- * @param vaccine A vacina em questão.
- * @param targetDose O tipo de dose (D1, D2, R1) que estamos checando.
- * @returns O status da dose: TOMADA, FALTOSO ou VAZIA.
+ * Lógica pura para determinar o status de uma dose específica.
  */
 export const getDoseStatus = (
     personAge: number, 
@@ -54,7 +46,6 @@ export const getDoseStatus = (
         return 'FALTOSO';
     } else {
         const previousDoseType = recommendedDoses[targetDoseIndex - 1];
-        
         const previousDoseTaken = vaccinationHistory.some(v => v.vaccineId === vaccine.id && v.dose === previousDoseType);
         
         if (previousDoseTaken) {
@@ -62,4 +53,19 @@ export const getDoseStatus = (
         }
     }
     return 'VAZIA';
+};
+
+/**
+ * Retorna uma lista ordenada e única de todos os tipos de dose para o cabeçalho da tabela.
+ */
+export const getUniqueDoseTypes = (): DoseType[] => {
+    const allDoses = Object.values(VACCINE_RULES)
+        .flatMap(r => r.recommendedDoses);
+        
+    const uniqueDoses = Array.from(new Set(allDoses));
+    
+    // Ordenação alfabética simples (D1, D2... R1)
+    uniqueDoses.sort((a, b) => a.localeCompare(b));
+        
+    return uniqueDoses as DoseType[];
 };
