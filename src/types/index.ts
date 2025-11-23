@@ -69,3 +69,20 @@ export interface CreateVaccineRequest {
 
 // Para atualizar uma vacina
 export interface UpdateVaccineRequest extends CreateVaccineRequest {}
+
+
+// Para criar uma nova vacinação (POST /Vaccinations)
+export interface CreateVaccinationRequest {
+    personId: number;
+    vaccineId: number;
+    dose: DoseType;
+    applicationDate: string; 
+    applicationLocation: string;
+}
+
+// Para atualizar uma dose existente (PUT /Vaccinations/{id})
+export interface UpdateVaccinationRequest {
+    dose: DoseType;
+    applicationDate: string; 
+    applicationLocation: string;
+}
