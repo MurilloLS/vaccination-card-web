@@ -1,188 +1,162 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { usePersonCard } from '../hooks/usePersonCard';
-import { useParams } from 'react-router-dom';
-import type { DoseStatus, DoseType, VaccineDto, VaccinationDto } from '../types';
-import ModalVaccinationForm from '../components/modals/ModalVaccinationForm'; // Criaremos este no próximo passo
-import { VACCINE_RULES, getUniqueDoseTypes } from '../utils/vaccineRules';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { register } from '../api/auth'; // Importa o serviço direto da API
+import { AxiosError } from 'axios';
 
-const PersonCardPage: React.FC = () => {
-    const { id } = useParams<{ id: string }>();
-    const { 
-        loading, 
-        error, 
-        personData, 
-        vaccineMatrix, 
-        registerDose, 
-        updateDose, 
-        deleteDose, 
-        fetchData,
-        isAdmin,
-        vaccineCatalog 
-    } = usePersonCard();
-    
-    // Estado do Modal de Vacinação
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [doseContext, setDoseContext] = useState<{ vaccine: VaccineDto, doseType: DoseType, existingDose?: VaccinationDto } | null>(null);
+const RegisterPage: React.FC = () => {
+    const navigate = useNavigate();
+    const [formData, setFormData] = useState({
+        username: '',
+        password: '',
+        confirmPassword: ''
+    });
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [success, setSuccess] = useState(false);
 
-    // 1. Agrupamento por Categoria para as Abas/Seções
-    const groupedMatrix = useMemo(() => {
-        const groups = new Map<string, typeof vaccineMatrix>();
-        
-        vaccineMatrix.forEach(item => {
-            const categoryName = item.category || 'Outras';
-            if (!groups.has(categoryName)) {
-                groups.set(categoryName, []);
-            }
-            groups.get(categoryName)?.push(item);
-        });
-        return Array.from(groups.entries());
-    }, [vaccineMatrix]);
-    
-    const [activeCategory, setActiveCategory] = useState<string | null>(groupedMatrix[0]?.[0] || null);
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setFormData({ ...formData, [e.target.name]: e.target.value });
+    };
 
-    const handleCloseModal = useCallback(() => {
-        setIsModalOpen(false);
-        setDoseContext(null);
-    }, []);
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setError(null);
 
-    useEffect(() => {
-        // Define a primeira categoria como ativa na montagem ou na mudança de dados
-        if (groupedMatrix.length > 0 && !activeCategory) {
-            setActiveCategory(groupedMatrix[0][0]);
-        }
-    }, [groupedMatrix, activeCategory]);
-
-    // 2. Handlers de Ações
-    
-    const handleCellClick = (vaccine: VaccineDto, doseType: DoseType, existingDose?: VaccinationDto) => {
-        // Se a dose já está tomada, é modo EDIÇÃO. Caso contrário, é REGISTRO.
-        if (!isAdmin && existingDose) {
-            // Se for USER e a dose já foi tomada, só pode ver, não editar.
-            alert("Usuários não-Admin só podem visualizar doses registradas.");
+        // 1. Validação Local
+        if (formData.password !== formData.confirmPassword) {
+            setError("As senhas não conferem.");
             return;
         }
 
-        setDoseContext({ vaccine, doseType, existingDose });
-        setIsModalOpen(true);
+        if (formData.password.length < 6) {
+            setError("A senha deve ter pelo menos 6 caracteres.");
+            return;
+        }
+
+        setIsLoading(true);
+
+        try {
+            // 2. Chamada à API
+            await register({ 
+                username: formData.username, 
+                password: formData.password 
+            });
+            
+            setSuccess(true);
+            // Redireciona após 2 segundos para o usuário ver a mensagem de sucesso
+            setTimeout(() => {
+                navigate('/login');
+            }, 2000);
+
+        } catch (err) {
+            const axiosError = err as AxiosError;
+            // Tratamento de erros da API (ex: Usuário já existe)
+            if (axiosError.response?.status === 400) {
+                const detail = (axiosError.response.data as any).detail || "Dados inválidos.";
+                setError(detail);
+            } else if (axiosError.response?.status === 409) {
+                setError("Este nome de usuário já está em uso.");
+            } else {
+                setError("Falha ao registrar. Tente novamente mais tarde.");
+            }
+        } finally {
+            setIsLoading(false);
+        }
     };
-
-    const handleSuccess = () => {
-        setIsModalOpen(false);
-        fetchData(); // Revalida todos os dados após o sucesso (registro/edição/deleção)
-    };
-
-
-    if (loading) {
-        return <div className="p-8 text-center text-xl text-indigo-600">Carregando Cartão de Vacinação...</div>;
-    }
-    
-    if (error || !personData) {
-        return <div className="p-8 text-center text-xl text-red-600 font-semibold">{error || "Pessoa não encontrada."}</div>;
-    }
-
-    // Mapeamento de Cores de Status
-    const statusClasses: Record<DoseStatus, string> = {
-        TOMADA: 'bg-green-500 text-white',
-        FALTOSO: 'bg-red-500 text-white cursor-pointer hover:bg-red-600',
-        VAZIA: 'bg-gray-200 text-gray-500 cursor-pointer hover:bg-gray-300',
-    };
-    
-    // Mapeamento para exibição no cabeçalho
-    const genderLabels: Record<string, string> = { M: 'Masculino', F: 'Feminino', O: 'Outro' };
 
     return (
-        <div className="space-y-6">
-            {/* -------------------- 1. Cabeçalho da Pessoa (PersonHeader) -------------------- */}
-            <div className="bg-white p-6 shadow-xl rounded-lg border border-gray-200">
-                <h1 className="text-3xl font-extrabold text-indigo-600 flex justify-between items-center">
-                    {personData.name}
-                    {/* Botão de Edição de Dados Pessoais (PUT /Persons/{id}) - Simulado */}
-                    <button
-                        onClick={() => alert(`Abrir modal de edição para ${personData.name}`)}
-                        className="text-sm font-medium text-gray-500 hover:text-gray-700"
-                    >
-                        <svg className="w-5 h-5 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.536L15.232 5.232z"></path></svg>
-                        Editar Dados
-                    </button>
-                </h1>
-                <p className="text-gray-600 mt-1">
-                    **Idade:** {personData.age} anos | **Gênero:** {genderLabels[personData.gender]} | **Total de Doses:** {personData.vaccinations.length}
-                </p>
-            </div>
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-50 to-blue-200 p-4">
+            <div className="max-w-md w-full bg-white/90 backdrop-blur-lg rounded-2xl shadow-2xl border border-white/20 overflow-hidden">
+                
+                <div className="bg-brand-600 p-8 text-center">
+                    <h2 className="text-2xl font-bold text-white tracking-tight">Crie sua Conta</h2>
+                    <p className="text-brand-100 mt-2 text-sm">Junte-se ao VaccinationCard</p>
+                </div>
 
-            {/* -------------------- 2. Matriz de Vacinação (Tabs e Tabela) -------------------- */}
-            <div className="bg-white shadow-xl rounded-lg">
-                {/* Abas de Categorias */}
-                <nav className="flex space-x-1 border-b border-gray-200 p-2">
-                    {groupedMatrix.map(([categoryName]) => (
-                        <button
-                            key={categoryName}
-                            onClick={() => setActiveCategory(categoryName)}
-                            className={`px-4 py-2 text-sm font-medium rounded-t-lg transition-colors ${
-                                activeCategory === categoryName
-                                    ? 'bg-white text-indigo-600 border-b-2 border-indigo-600'
-                                    : 'text-gray-500 hover:bg-gray-100'
-                            }`}
-                        >
-                            {categoryName}
-                        </button>
-                    ))}
-                </nav>
+                <div className="p-8">
+                    {success ? (
+                        <div className="text-center py-8 animate-fade-in">
+                            <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-4">
+                                <svg className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+                                </svg>
+                            </div>
+                            <h3 className="text-lg font-medium text-gray-900">Cadastro realizado!</h3>
+                            <p className="mt-2 text-sm text-gray-500">Redirecionando para o login...</p>
+                        </div>
+                    ) : (
+                        <form className="space-y-5" onSubmit={handleSubmit}>
+                            <div className="space-y-1">
+                                <label className="text-sm font-semibold text-gray-600 ml-1">Usuário</label>
+                                <input
+                                    name="username"
+                                    type="text"
+                                    required
+                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all outline-none bg-gray-50 focus:bg-white"
+                                    placeholder="Escolha um nome de usuário"
+                                    value={formData.username}
+                                    onChange={handleChange}
+                                />
+                            </div>
+                            
+                            <div className="space-y-1">
+                                <label className="text-sm font-semibold text-gray-600 ml-1">Senha</label>
+                                <input
+                                    name="password"
+                                    type="password"
+                                    required
+                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all outline-none bg-gray-50 focus:bg-white"
+                                    placeholder="Mínimo 6 caracteres"
+                                    value={formData.password}
+                                    onChange={handleChange}
+                                />
+                            </div>
 
-                {/* Tabela de Vacinas da Categoria Ativa */}
-                <div className="p-4 overflow-x-auto">
-                    {activeCategory && (
-                        <table className="min-w-full divide-y divide-gray-200">
-                            <thead className="bg-gray-50">
-                                <tr>
-                                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/4">Vacina</th>
-                                    {/* Mapeia todas as doses possíveis para o cabeçalho (D1, D2, R1, etc.) */}
-                                    {Object.values(VACCINE_RULES).flatMap(r => r.recommendedDoses).filter((value, index, self) => self.indexOf(value) === index).sort().map(dose => (
-                                        <th key={dose} className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                            {dose}
-                                        </th>
-                                    ))}
-                                </tr>
-                            </thead>
-                            <tbody className="bg-white divide-y divide-gray-200">
-                                {groupedMatrix.find(([name]) => name === activeCategory)?.[1].map(matrixItem => (
-                                    <tr key={matrixItem.id} className="hover:bg-indigo-50 transition duration-150">
-                                        <td className="px-4 py-4 font-medium text-gray-900 whitespace-nowrap">
-                                            {matrixItem.name}
-                                        </td>
-                                        {matrixItem.doses.map(dose => (
-                                            <td key={dose.doseType} className="px-4 py-2 text-center">
-                                                <div
-                                                    className={`inline-block w-full px-2 py-1 rounded-full text-xs font-bold ${statusClasses[dose.status]} transition-colors duration-150`}
-                                                    title={dose.status === 'TOMADA' ? `Tomada em: ${dose.vaccination?.applicationDate.split('T')[0]}` : `Status: ${dose.status}`}
-                                                    onClick={() => (dose.status !== 'VAZIA' || dose.doseType === 'D1' ) && handleCellClick(matrixItem, dose.doseType, dose.vaccination)}
-                                                >
-                                                    {dose.status === 'TOMADA' ? 'OK' : (dose.status === 'FALTOSO' ? 'FALTA' : '-')}
-                                                </div>
-                                            </td>
-                                        ))}
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                            <div className="space-y-1">
+                                <label className="text-sm font-semibold text-gray-600 ml-1">Confirmar Senha</label>
+                                <input
+                                    name="confirmPassword"
+                                    type="password"
+                                    required
+                                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-all outline-none bg-gray-50 focus:bg-white"
+                                    placeholder="Repita a senha"
+                                    value={formData.confirmPassword}
+                                    onChange={handleChange}
+                                />
+                            </div>
+
+                            {error && (
+                                <div className="flex items-center p-4 text-sm text-red-800 rounded-xl bg-red-50 border border-red-100" role="alert">
+                                    <span className="font-medium">{error}</span>
+                                </div>
+                            )}
+
+                            <button
+                                type="submit"
+                                disabled={isLoading}
+                                className="w-full py-3.5 px-4 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-lg shadow-brand-500/30 transition-all transform active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed flex justify-center items-center"
+                            >
+                                {isLoading ? 'Cadastrando...' : 'Criar Conta'}
+                            </button>
+
+                            <div className="text-center mt-4">
+                                <p className="text-sm text-gray-600">
+                                    Já tem uma conta?{' '}
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate('/login')}
+                                        className="font-bold text-brand-600 hover:text-brand-800 transition-colors"
+                                    >
+                                        Fazer Login
+                                    </button>
+                                </p>
+                            </div>
+                        </form>
                     )}
                 </div>
             </div>
-
-            {/* -------------------- 3. Modal de Registro/Edição/Estorno -------------------- */}
-            <ModalVaccinationForm
-                isOpen={isModalOpen}
-                onClose={handleCloseModal} // AGORA DEFINIDO NO ESCOPO
-                doseContext={doseContext}
-                onRegister={registerDose}
-                onUpdate={updateDose}
-                onDelete={deleteDose}
-                onSuccess={handleSuccess}
-                vaccineCatalog={vaccineCatalog} 
-                personId={personData!.id} 
-            />
         </div>
     );
 };
 
-export default PersonCardPage;
+export default RegisterPage;
