@@ -1,51 +1,72 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { usePersonCRUD } from '../hooks/usePersonCRUD';
-import type { GenderType } from '../types';
+import type { GenderType, PersonDto, CreatePersonRequest } from '../types';
 import PersonRow from '../components/common/PersonRow';
+import ModalPersonForm from '../components/modals/ModalPersonForm'; 
 
 const DashboardPage: React.FC = () => {
-    // 1. Consome o Custom Hook (toda a lógica está aqui)
+    // 1. Consome o Custom Hook
     const { 
         loading, 
         error, 
         filteredPersons, 
         fetchPersons, 
         removePerson,
+        createPerson, 
+        updatePerson,
         filter, 
         setFilter,
     } = usePersonCRUD();
     
-    // Estado para o modal de exclusão (Para evitar criar o Modal agora, simularemos o fluxo)
-    const [personToDelete, setPersonToDelete] = useState<{ id: number, name: string } | null>(null);
-    const [personToEdit, setPersonToEdit] = useState<any>(null); // Usaremos 'any' por enquanto, pois o ModalForm não existe
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [personToEdit, setPersonToEdit] = useState<PersonDto | null>(null);
 
-    // 2. Efeito para Carregar Dados (ocorre uma vez)
+    // 2. Efeito para Carregar Dados
     useEffect(() => {
         fetchPersons();
     }, [fetchPersons]);
 
-    // 3. Handlers de Ações
+    // 3. Handlers de Abertura/Fechamento do Modal
+
+    const handleOpenCreateModal = () => {
+        setPersonToEdit(null); 
+        setIsModalOpen(true);
+    };
+
+    const handleOpenEditModal = (person: PersonDto) => {
+        setPersonToEdit(person);
+        setIsModalOpen(true);
+    };
     
+    const handleCloseModal = () => {
+        setIsModalOpen(false);
+        setPersonToEdit(null); 
+    };
+
+    // 4. Handler para Deleção
     const handleDeleteClick = (id: number, name: string) => {
-        // Fluxo de Confirmação (Simulando o Modal de Confirmação)
-        if (window.confirm(`Tem certeza que deseja excluir o paciente ${name}? Esta ação é IRREVERSÍVEL.`)) {
+        if (window.confirm(`Tem certeza que deseja excluir o paciente ${name}? Esta ação é IRREVERSÍVEL (RBAC: ADMIN).`)) {
             removePerson(id)
-                .then(() => alert(`Paciente ${name} removido com sucesso!`))
+                .then(() => {
+                    alert(`Paciente ${name} removido com sucesso.`);
+                    fetchPersons(); 
+                })
                 .catch(err => {
-                    // Exibir DomainException do Backend ou erro de permissão
                     alert(`Erro na exclusão: ${err.message || "Erro desconhecido"}`);
                 });
         }
     };
 
-    const handleEditClick = (person: any) => {
-        // Próximo passo: Abrir o ModalPersonForm (Simulando)
-        alert(`Abrir Modal para edição de ${person.name}.`);
-        setPersonToEdit(person); 
-        // Aqui, futuramente, chamaremos o componente ModalPersonForm
-    };
+    // 5. Função de Sucesso para o Modal (Gerencia POST ou PUT)
+    const handleSaveOrUpdate = useCallback(async (data: CreatePersonRequest, id?: number) => {
+        if (id) {
+            await updatePerson(id, data);
+        } else {
+            await createPerson(data);
+        }
+    }, [updatePerson, createPerson]);
 
-    // 4. Componente de Filtro (Embedado para agilidade)
+    // 6. Componente de Filtro (Embedado para agilidade)
 
     const handleFilterChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setFilter(prev => ({ 
@@ -54,17 +75,15 @@ const DashboardPage: React.FC = () => {
         }));
     };
 
-
     return (
         <div className="space-y-6">
+            
+            {/* -------------------- Cabeçalho e Botão Novo -------------------- */}
             <header className="flex justify-between items-center pb-4 border-b border-gray-200">
-                <h1 className="text-3xl font-bold text-gray-800">
-                    📋 Listagem de Pacientes
-                </h1>
+                <h1 className="text-3xl font-bold text-gray-800">📋 Listagem de Pacientes</h1>
                 
-                {/* Botão de Criação (POST /Persons) */}
                 <button
-                    onClick={() => handleEditClick(null)}
+                    onClick={handleOpenCreateModal} 
                     className="flex items-center px-4 py-2 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 transition duration-150"
                 >
                     <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
@@ -72,7 +91,7 @@ const DashboardPage: React.FC = () => {
                 </button>
             </header>
 
-            {/* Seção de Filtros */}
+            {/* -------------------- Seção de Filtros -------------------- */}
             <div className="flex space-x-4 bg-white p-4 rounded-lg shadow-md">
                 <input
                     type="text"
@@ -96,8 +115,9 @@ const DashboardPage: React.FC = () => {
             </div>
 
 
-            {/* Tabela de Resultados */}
+            {/* -------------------- Tabela de Resultados (Restante do código...) -------------------- */}
             <div className="bg-white shadow-xl rounded-lg overflow-hidden">
+                {/* ... (Lógica de loading, error e sem resultados) ... */}
                 {loading && (
                     <div className="p-4 text-center text-indigo-600 font-semibold">Carregando pacientes...</div>
                 )}
@@ -109,7 +129,7 @@ const DashboardPage: React.FC = () => {
                 {!loading && !error && filteredPersons.length === 0 && (
                     <div className="p-8 text-center text-gray-500">Nenhum paciente encontrado com o filtro atual.</div>
                 )}
-
+                
                 {!loading && filteredPersons.length > 0 && (
                     <table className="min-w-full divide-y divide-gray-200">
                         <thead className="bg-gray-50">
@@ -126,13 +146,21 @@ const DashboardPage: React.FC = () => {
                                     key={person.id} 
                                     person={person} 
                                     onDelete={handleDeleteClick} 
-                                    onEdit={handleEditClick} 
+                                    onEdit={handleOpenEditModal} 
                                 />
                             ))}
                         </tbody>
                     </table>
                 )}
             </div>
+
+            {/* -------------------- Modal de Edição/Criação -------------------- */}
+            <ModalPersonForm
+                isOpen={isModalOpen}
+                onClose={handleCloseModal}
+                personToEdit={personToEdit}
+                onSuccess={handleSaveOrUpdate} 
+            />
         </div>
     );
 };
