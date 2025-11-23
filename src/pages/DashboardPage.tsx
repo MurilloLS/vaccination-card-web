@@ -3,6 +3,8 @@ import { usePersonCRUD } from '../hooks/usePersonCRUD';
 import type { GenderType, PersonDto, CreatePersonRequest } from '../types';
 import PersonRow from '../components/common/PersonRow';
 import ModalPersonForm from '../components/modals/ModalPersonForm'; 
+import ConfirmationModal from '../components/modals/ConfirmationModal';
+import { toast } from 'sonner';
 
 const DashboardPage: React.FC = () => {
     // 1. Consome o Custom Hook
@@ -20,6 +22,9 @@ const DashboardPage: React.FC = () => {
     
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [personToEdit, setPersonToEdit] = useState<PersonDto | null>(null);
+
+    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const [personToDelete, setPersonToDelete] = useState<{ id: number, name: string } | null>(null);
 
     // 2. Efeito para Carregar Dados
     useEffect(() => {
@@ -45,15 +50,19 @@ const DashboardPage: React.FC = () => {
 
     // 4. Handler para Deleção
     const handleDeleteClick = (id: number, name: string) => {
-        if (window.confirm(`Tem certeza que deseja excluir o paciente ${name}? Esta ação é IRREVERSÍVEL (RBAC: ADMIN).`)) {
-            removePerson(id)
-                .then(() => {
-                    alert(`Paciente ${name} removido com sucesso.`);
-                    fetchPersons(); 
-                })
-                .catch(err => {
-                    alert(`Erro na exclusão: ${err.message || "Erro desconhecido"}`);
-                });
+        setPersonToDelete({ id, name });
+        setDeleteModalOpen(true);
+    };
+
+    const handleConfirmDelete = async () => {
+        if (!personToDelete) return;
+
+        try {
+            await removePerson(personToDelete.id);
+            toast.success(`Paciente ${personToDelete.name} removido com sucesso.`);
+            fetchPersons();
+        } catch (err: any) {
+            toast.error(`Erro na exclusão: ${err.message || "Erro desconhecido"}`);
         }
     };
 
@@ -160,6 +169,16 @@ const DashboardPage: React.FC = () => {
                 onClose={handleCloseModal}
                 personToEdit={personToEdit}
                 onSuccess={handleSaveOrUpdate} 
+            />
+
+            <ConfirmationModal
+                isOpen={deleteModalOpen}
+                onClose={() => setDeleteModalOpen(false)}
+                onConfirm={handleConfirmDelete}
+                title="Confirmar Exclusão"
+                message={`Tem certeza que deseja excluir o paciente ${personToDelete?.name}? Esta ação é IRREVERSÍVEL.`}
+                confirmLabel="Excluir Paciente"
+                variant="danger"
             />
         </div>
     );

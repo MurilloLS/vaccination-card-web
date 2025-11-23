@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import ModalWrapper from '../common/ModalWrapper';
-import type { PersonDto, CreatePersonRequest, GenderType } from '../../types';
+import type { PersonDto, CreatePersonRequest } from '../../types';
 import { AxiosError } from 'axios';
+import { toast } from 'sonner';
 
 interface ModalPersonFormProps {
     personToEdit: PersonDto | null;
@@ -50,19 +51,21 @@ const ModalPersonForm: React.FC<ModalPersonFormProps> = ({ personToEdit, isOpen,
 
         try {
             if (!formData.name || formData.age <= 0) {
-                setError("Nome e Idade são obrigatórios.");
+                toast.warning("Por favor, preencha Nome e Idade corretamente.");
                 return;
             }
 
             const id = isEditing ? personToEdit!.id : undefined;
             await onSuccess(formData, id); 
 
-            alert(`Paciente ${isEditing ? 'atualizado' : 'cadastrado'} com sucesso!`);
+            toast.success(`Paciente ${isEditing ? 'atualizado' : 'cadastrado'} com sucesso!`);
             onClose(); 
 
         } catch (err) {
             const axiosError = err as AxiosError;
             const errorDetail = (axiosError.response?.data as { detail?: string })?.detail || "Erro desconhecido na API.";
+
+            toast.error(errorDetail);
             setError(errorDetail);
         } finally {
             setIsLoading(false);
