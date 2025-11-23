@@ -51,12 +51,21 @@ export interface PersonCardDto extends PersonDto {
 
 // --- DTOs de Requisição (POST/PUT) ---
 
+// Para criar uma nova pessoa
 export interface CreatePersonRequest {
     name: string;
     age: number;
     gender: GenderType;
 }
 
-export interface UpdatePersonRequest extends CreatePersonRequest {
-    // Não precisa de ID, pois ele vai na URL, mas herda as propriedades de Create
+export interface UpdatePersonRequest extends CreatePersonRequest {}
+
+
+// Para criar uma nova vacina
+export interface CreateVaccineRequest {
+    name: string;
+    category: string;
 }
+
+// Para atualizar uma vacina
+export interface UpdateVaccineRequest extends CreateVaccineRequest {}
