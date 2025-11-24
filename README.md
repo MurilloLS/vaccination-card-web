@@ -143,19 +143,28 @@ The Frontend depends on the **Backend API** to function. Make sure the API (`Vac
 
 ### 🚀 How to Run (Step by Step)
 
-1.  **Install Dependencies:**
+1.  **Clone the Repository:**
+   
+    Use **`git clone`** to download the source code to your machine. **Replace the URLs and directory names with your actual values:**
+   
+    ```bash
+    git clone https://github.com/MurilloLS/vaccination-card-web.git
+    cd vaccination-card-web
+    ```
+
+2.  **Install Dependencies:**
 
     ```bash
     npm install
     ```
 
-2.  **Start the Development Server (Vite):**
+3.  **Start the Development Server (Vite):**
 
     ```bash
     npm run dev
     ```
 
-3.  **Access:**
+4.  **Access:**
     * Open your browser at the address indicated in the terminal (usually `http://localhost:5173`).
 
 ---
